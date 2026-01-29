@@ -82,10 +82,15 @@ export default function PrivacyPage() {
       <h2>9. Children’s Privacy</h2>
       <p>Saveetha Cardio does not knowingly collect data from individuals under the age of 18. If such data is identified, it will be removed immediately.</p>
 
-      <h2>10. Changes to This Privacy Policy</h2>
+      <h2>10. User Rights</h2>
+      <p>
+        Users have the right to access, correct, or request deletion of their personal data, subject to applicable medical and legal obligations. Users may withdraw consent at any time; however, withdrawal does not affect processing already completed for clinical or legal purposes.
+      </p>
+
+      <h2>11. Changes to This Privacy Policy</h2>
       <p>We may update this Privacy Policy from time to time. Any changes will be reflected on this page with an updated effective date. Continued use of the App constitutes acceptance of the revised policy.</p>
 
-      <h2>11. Contact Information</h2>
+      <h2>12. Contact Information</h2>
       <p>
         For questions or concerns regarding this Privacy Policy, please contact:
       </p>
