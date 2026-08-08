@@ -3,9 +3,9 @@ import React from "react";
 export default function PrivacyPage() {
   return (
     <div className="p-8 max-w-4xl mx-auto prose prose-invert">
-      <h1>Privacy Policy — Saveetha Cardio App</h1>
+      <h1>Privacy Policy — SIMATS Cardio</h1>
       <p>
-        Saveetha Cardio App is a clinical communication platform provided as a service by Saveetha Hospital to facilitate secure ECG image sharing and professional communication between registered clinical doctors and duty doctors. We are committed to protecting the privacy and security of personal and medical data handled through this application.
+        <strong>SIMATS Cardio</strong> is a clinical communication platform provided as a service by <strong>SIMATS</strong> to facilitate secure ECG image sharing and professional communication between registered clinical doctors and duty doctors. We are committed to protecting the privacy and security of personal and medical data handled through this application.
       </p>
 
       <h2>1. Information We Collect</h2>
@@ -31,7 +31,7 @@ export default function PrivacyPage() {
       </ul>
 
       <h2>2. Purpose of Data Collection</h2>
-      <p>Data collected through Saveetha Cardio is used solely for the following purposes:</p>
+      <p>Data collected through SIMATS Cardio is used solely for the following purposes:</p>
       <ul>
         <li>To enable secure sharing of ECG images between authorized medical professionals</li>
         <li>To facilitate professional advisory communication between clinical doctors and duty doctors</li>
@@ -53,7 +53,7 @@ export default function PrivacyPage() {
 
       <h2>4. Data Sharing and Disclosure</h2>
       <p>
-        Medical and user data is accessible only to authorized Saveetha Hospital duty doctors and relevant administrators. Data is not sold, rented, or shared with third-party advertisers or external organizations. Data may be disclosed only if required by law or regulatory authorities.
+        Medical and user data is accessible only to authorized SIMATS duty doctors and relevant administrators. Data is not sold, rented, or shared with third-party advertisers or external organizations. Data may be disclosed only if required by law or regulatory authorities.
       </p>
 
       <h2>5. Data Security</h2>
@@ -73,14 +73,14 @@ export default function PrivacyPage() {
 
       <h2>7. Account Deletion and Data Removal</h2>
       <p>
-        Users may request account deletion by contacting the app administrator at: <strong>nandakishorep2023.sse@saveetha.com</strong>. Upon verification, the account and associated personal data will be deleted or anonymized within 7 working days, except where retention is required by law or medical regulations.
+        Users may request account deletion by contacting the app administrator at: <strong>admissions.simats@saveetha.com</strong>. Upon verification, the account and associated personal data will be deleted or anonymized within 7 working days, except where retention is required by law or medical regulations.
       </p>
 
       <h2>8. Intended Audience</h2>
-      <p>Saveetha Cardio is intended only for qualified healthcare professionals. The App is not designed for use by patients or the general public.</p>
+      <p>SIMATS Cardio is intended only for qualified healthcare professionals. The App is not designed for use by patients or the general public.</p>
 
       <h2>9. Children’s Privacy</h2>
-      <p>Saveetha Cardio does not knowingly collect data from individuals under the age of 18. If such data is identified, it will be removed immediately.</p>
+      <p>SIMATS Cardio does not knowingly collect data from individuals under the age of 18. If such data is identified, it will be removed immediately.</p>
 
       <h2>10. User Rights</h2>
       <p>
@@ -95,8 +95,8 @@ export default function PrivacyPage() {
         For questions or concerns regarding this Privacy Policy, please contact:
       </p>
       <ul>
-        <li><strong>Saveetha Hospital</strong></li>
-        <li>Email: <a href="mailto:nandakishorep2023.sse@saveetha.com">nandakishorep2023.sse@saveetha.com</a></li>
+        <li><strong>SIMATS</strong></li>
+        <li>Email: <a href="mailto:admissions.simats@saveetha.com">admissions.simats@saveetha.com</a></li>
         <li>Location: Chennai, India</li>
       </ul>
     </div>
