@@ -48,6 +48,7 @@ bool hasMorePlants = false;
 
 unsigned long lastPollMs = 0;
 unsigned long lastHeartbeatMs = 0;
+time_t lastLocalWaterEpoch = 0;
 
 void relayOn() {
   pinMode(RELAY_PIN, OUTPUT);
@@ -570,13 +571,13 @@ String getUtcIsoNow() {
   return String(buf);
 }
 
-void clearWaterNow() {
+bool clearWaterNow() {
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
   HTTPClient http;
 
   String url = String(BASE_URL) + "/api/v1/water-now";
-  if (!http.begin(client, url)) return;
+  if (!http.begin(client, url)) return false;
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Authorization", "Bearer " + cfg.token);
 
@@ -588,6 +589,7 @@ void clearWaterNow() {
   int code = http.sendRequest("DELETE", body);
   http.end();
   Serial.printf("DELETE /api/v1/water-now -> HTTP %d\n", code);
+  return code == 200;
 }
 
 void sendHeartbeat() {
@@ -648,6 +650,10 @@ void runPumpForSeconds(int seconds) {
 
   relayOff();
   Serial.println("RELAY OFF");
+  time_t now = time(nullptr);
+  if (now >= 1700000000) {
+    lastLocalWaterEpoch = now;
+  }
   logWatering(seconds);
 }
 
@@ -719,23 +725,30 @@ void pollSchedule() {
   if (waterNow) {
     int manualSec = plant["waterNowDuration"] | (plant["waterDuration"] | 5);
     if (manualSec <= 0) manualSec = 5;
-    clearWaterNow();
-    runPumpForSeconds(manualSec);
+    if (clearWaterNow()) {
+      runPumpForSeconds(manualSec);
+    }
     return;
   }
 
   int waterIntervalDays = plant["waterInterval"] | 0; // 0 = Off, 1 = Daily, 2 = Every 2 days, 7 = Weekly
   if (waterIntervalDays <= 0) return;
 
+  time_t nowEpoch = time(nullptr);
+  if (nowEpoch < 1700000000) {
+    syncNTP();
+    return;
+  }
+
   int waterDurationSec = plant["waterDuration"] | 5;
   if (waterDurationSec <= 0) waterDurationSec = 5;
 
   String wateredAt = plant["wateredAt"] | "";
-  time_t nowEpoch = time(nullptr);
   time_t lastEpoch = parseIsoUtcToEpoch(wateredAt);
+  time_t effectiveLast = (lastLocalWaterEpoch > lastEpoch) ? lastLocalWaterEpoch : lastEpoch;
   long intervalSec = (long)waterIntervalDays * 86400L;
 
-  if (lastEpoch == 0 || (nowEpoch - lastEpoch) >= intervalSec) {
+  if (effectiveLast == 0 || (nowEpoch - effectiveLast) >= intervalSec) {
     runPumpForSeconds(waterDurationSec);
   }
 }
