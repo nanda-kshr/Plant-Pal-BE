@@ -38,7 +38,7 @@ export async function GET(req: NextRequest){
 	if (!nicknameParam) return NextResponse.json({ message: 'nickname is required' }, { status: 400 });
 
 	const nicknameLower = nicknameParam.toLowerCase();
-	const plant = await db.collection<PlantModules>('plants').findOne({ user_id, $expr: { $eq: [{ $toLower: '$nickname' }, nicknameLower] } }, { projection: { water: 1, ['soil-moisture']: 1 } });
+	const plant = await db.collection<PlantModules>('plants').findOne({ user_id, status: 'active', $expr: { $eq: [{ $toLower: '$nickname' }, nicknameLower] } }, { projection: { water: 1, ['soil-moisture']: 1 } });
 	if (!plant) return NextResponse.json({ message: 'Plant not found or not owned by the user' }, { status: 404 });
 
 	const water = plant.water ?? [];
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest){
 	}
 
 	try{
-		const exists = await db.collection('plants').findOne({_id: plantObjectId, user_id});
+		const exists = await db.collection('plants').findOne({_id: plantObjectId, user_id, status: 'active'});
 		if(!exists) return NextResponse.json({message: 'Plant does not exist or is not owned by the user'}, {status: 400});
         await db.collection('plants').updateOne({_id: plantObjectId, user_id}, { $set: { [module]: converted } });
 		return NextResponse.json({ message: 'Schedule saved successfully' }, { status: 200 });

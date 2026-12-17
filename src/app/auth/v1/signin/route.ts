@@ -28,5 +28,5 @@ export async function POST(req: NextRequest){
         )
         .setProtectedHeader({ alg: 'HS256' })
         .sign(secret);
-    return NextResponse.json({access_token: jwt, message: 'User created successfully'}, {status: 201});
+    return NextResponse.json({access_token: jwt, message: 'Signed in successfully'}, {status: 201});
 }

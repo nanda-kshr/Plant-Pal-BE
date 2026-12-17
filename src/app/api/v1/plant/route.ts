@@ -60,7 +60,18 @@ export async function PUT(req: NextRequest){
     if (!plant_id || !ObjectId.isValid(plant_id)) {
         return NextResponse.json({message: 'Invalid plant_id'}, {status: 400});
     }
-    await db.collection("plants").updateOne({_id : new ObjectId(plant_id), user_id: new ObjectId(user_id)}, {$set: {name, nickname, waterDuration, waterInterval}}, {upsert: true});
+    const updateData: Record<string, unknown> = {};
+    if (name !== undefined) updateData.name = name;
+    if (nickname !== undefined) updateData.nickname = nickname;
+    if (waterDuration !== undefined) updateData.waterDuration = waterDuration;
+    if (waterInterval !== undefined) updateData.waterInterval = waterInterval;
+
+    if (Object.keys(updateData).length > 0) {
+        const res = await db.collection("plants").updateOne({_id: new ObjectId(plant_id), user_id: new ObjectId(user_id)}, {$set: updateData});
+        if (res.matchedCount === 0) {
+            return NextResponse.json({message: 'Plant not found'}, {status: 404});
+        }
+    }
     return NextResponse.json({message: 'Successfully saved the data'}, {status: 200});
 
 }
@@ -76,7 +87,10 @@ export async function DELETE(req: NextRequest){
         return NextResponse.json({message: 'Invalid plant_id'}, {status: 400});
     }
 
-    await db.collection("plants").updateOne({_id : new ObjectId(plant_id), user_id: new ObjectId(user_id)}, {$set: {status: 'inactive'}}, {upsert: true});
+    const res = await db.collection("plants").updateOne({_id : new ObjectId(plant_id), user_id: new ObjectId(user_id)}, {$set: {status: 'inactive'}});
+    if (res.matchedCount === 0) {
+        return NextResponse.json({message: 'Plant not found'}, {status: 404});
+    }
     return NextResponse.json({message: 'Successfully saved the data'}, {status: 200});
 
 }

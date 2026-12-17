@@ -6,6 +6,7 @@ export async function GET(){
     const client = clientPromise;
     const db = client.db('plant_pal')
     const topUsers = await db.collection("plants").aggregate([
+        { $match: { status: 'active' } },
         { $group: { _id: "$user_id", count: { $sum: 1 } } },
         { $sort: { count: -1 } },
         { $limit: 10 },

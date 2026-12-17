@@ -20,7 +20,15 @@ export async function PUT(req: NextRequest){
     
     const updateData: Record<string, string> = {};
     if (name !== null && name !== undefined) updateData.name = name;
-    if (email !== null && email !== undefined) updateData.email = email;
-    await db.collection("users").updateOne({ _id: new ObjectId(user_id) }, { $set: updateData }, { upsert: true });
+    if (email !== null && email !== undefined) {
+        const existing = await db.collection("users").findOne({ email, _id: { $ne: new ObjectId(user_id) } });
+        if (existing) {
+            return NextResponse.json({message: 'Email already in use'}, {status: 400});
+        }
+        updateData.email = email;
+    }
+    if (Object.keys(updateData).length > 0) {
+        await db.collection("users").updateOne({ _id: new ObjectId(user_id) }, { $set: updateData });
+    }
     return NextResponse.json({message: 'Successfully saved the settings'}, {status: 200});
 }
