@@ -45,10 +45,10 @@ export async function POST(req: NextRequest){
         if (waterDuration === undefined) waterDuration = 5;
     }
 
-    if (!Number.isInteger(waterInterval) || waterInterval < 0) {
+    if (typeof waterInterval !== 'number' || !Number.isInteger(waterInterval) || waterInterval < 0) {
         return NextResponse.json({ message: 'waterInterval must be a non-negative integer' }, { status: 400 });
     }
-    if (!Number.isInteger(waterDuration) || waterDuration < 1 || waterDuration > 600) {
+    if (typeof waterDuration !== 'number' || !Number.isInteger(waterDuration) || waterDuration < 1 || waterDuration > 600) {
         return NextResponse.json({ message: 'waterDuration must be an integer between 1 and 600' }, { status: 400 });
     }
 
