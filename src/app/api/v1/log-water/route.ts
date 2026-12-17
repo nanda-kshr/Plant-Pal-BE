@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import clientPromise from "@/lib/db";
 import { ObjectId } from "mongodb";
+import { ML_PER_SECOND } from "@/lib/plant-helpers";
 
 export async function GET(req: NextRequest){
     const client = clientPromise;
@@ -26,16 +27,40 @@ export async function POST(req: NextRequest){
     const db = client.db('plant_pal')
     const user_id = new ObjectId(req.headers.get("user_id") || ''); 
 
-    const body = await req.json();
-    const { plant_id, water, wateredAt } = body;
+    let body: { plant_id?: string; water?: number; waterMl?: number; wateredAt?: string };
+    try {
+        body = await req.json();
+    } catch {
+        return NextResponse.json({message: 'Invalid JSON body'}, {status: 400});
+    }
+    const { plant_id, water, waterMl: rawWaterMl, wateredAt } = body;
 
-    if (wateredAt === undefined || wateredAt === null || water === undefined || water === null) return NextResponse.json({message: 'all data are required'}, {status: 400});
+    if (wateredAt === undefined || wateredAt === null) {
+        return NextResponse.json({message: 'all data are required'}, {status: 400});
+    }
     if (!plant_id || !ObjectId.isValid(plant_id)) return NextResponse.json({message: 'Invalid plant_id'}, {status: 400});
+
+    const hasWaterMl = typeof rawWaterMl === "number" && Number.isFinite(rawWaterMl) && rawWaterMl >= 0;
+    const hasWater = typeof water === "number" && Number.isFinite(water) && water >= 0;
+    if (!hasWaterMl && !hasWater) {
+        return NextResponse.json({message: 'water or waterMl must be a non-negative number'}, {status: 400});
+    }
+
+    const waterMl = hasWaterMl ? rawWaterMl : Number(water) * ML_PER_SECOND;
+    const durationSeconds = hasWater ? Number(water) : Math.round(waterMl / ML_PER_SECOND);
     
-    const exists = await db.collection("plants").findOne({_id: new ObjectId(plant_id), user_id});
+    const exists = await db.collection("plants").findOne({_id: new ObjectId(plant_id), user_id, status: 'active'});
     if (!exists) return NextResponse.json({message: 'Plant does not owned by the user'}, {status: 400});
 
-    await db.collection("plants").updateOne({_id: new ObjectId(plant_id), user_id}, {$set: {lastWater: water, wateredAt}});
-    await db.collection("water_logs").insertOne({plant_id: new ObjectId(plant_id), user_id, water, wateredAt, loggedAt: new Date()});
-    return NextResponse.json({message: 'Successfully saved the data'}, {status: 200});
+    await db.collection("plants").updateOne({_id: new ObjectId(plant_id), user_id}, {$set: {lastWater: waterMl, lastWaterMl: waterMl, wateredAt}});
+    await db.collection("water_logs").insertOne({
+        plant_id: new ObjectId(plant_id),
+        user_id,
+        water: waterMl,
+        waterMl,
+        durationSeconds,
+        wateredAt,
+        loggedAt: new Date()
+    });
+    return NextResponse.json({message: 'Successfully saved the data', waterMl, durationSeconds}, {status: 200});
 }

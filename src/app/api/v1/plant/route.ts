@@ -2,24 +2,80 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import clientPromise from "@/lib/db";
 import { ObjectId } from "mongodb";
+import { computePlantHealth, ensurePlantPresetsSeeded } from "@/lib/plant-helpers";
 
 
 export async function POST(req: NextRequest){
     const client = clientPromise;
-    const db = client.db('plant_pal')
+    const db = client.db('plant_pal');
     const user_id = new ObjectId(req.headers.get("user_id") || '');
-    const body = await req.json();
-    const { name, nickname } = body;
+
+    let body: { name?: string; nickname?: string; preset_id?: string; waterInterval?: number; waterDuration?: number };
+    try {
+        body = await req.json();
+    } catch {
+        return NextResponse.json({ message: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const { preset_id } = body;
+    let name = typeof body.name === 'string' ? body.name.trim() : '';
+    const nickname = typeof body.nickname === 'string' ? body.nickname.trim() : '';
+    let waterInterval = body.waterInterval;
+    let waterDuration = body.waterDuration;
+    let presetObjectId: ObjectId | null = null;
+
+    if (preset_id !== undefined && preset_id !== null && preset_id !== '') {
+        if (typeof preset_id !== 'string' || !ObjectId.isValid(preset_id)) {
+            return NextResponse.json({ message: 'Preset not found' }, { status: 404 });
+        }
+        await ensurePlantPresetsSeeded(db);
+        const preset = await db.collection("plant_presets").findOne({ _id: new ObjectId(preset_id) });
+        if (!preset) {
+            return NextResponse.json({ message: 'Preset not found' }, { status: 404 });
+        }
+        presetObjectId = preset._id;
+        if (!name) name = String(preset.name || '');
+        if (waterInterval === undefined) waterInterval = preset.defaultWaterInterval;
+        if (waterDuration === undefined) waterDuration = preset.defaultWaterDuration;
+    } else {
+        if (!name || !nickname) {
+            return NextResponse.json({ message: 'name and nickname are required for custom plants' }, { status: 400 });
+        }
+        if (waterInterval === undefined) waterInterval = 1;
+        if (waterDuration === undefined) waterDuration = 5;
+    }
+
+    if (!Number.isInteger(waterInterval) || waterInterval < 0) {
+        return NextResponse.json({ message: 'waterInterval must be a non-negative integer' }, { status: 400 });
+    }
+    if (!Number.isInteger(waterDuration) || waterDuration < 1 || waterDuration > 600) {
+        return NextResponse.json({ message: 'waterDuration must be an integer between 1 and 600' }, { status: 400 });
+    }
 
     if (nickname) {
-        const existing = await db.collection("plants").findOne({ nickname, status: 'active' });
+        const nicknameLower = nickname.toLowerCase();
+        const existing = await db.collection("plants").findOne({
+            $expr: { $eq: [{ $toLower: '$nickname' }, nicknameLower] },
+            status: 'active'
+        });
         if (existing) {
             return NextResponse.json({ message: 'nickname already exists' }, { status: 400 });
         }
     }
 
-    const new_plant = await db.collection("plants").insertOne({user_id: new ObjectId(user_id), name, nickname, status: 'active', createdAt: new Date()});
-    return NextResponse.json({plant_id: new_plant["insertedId"], message: 'Successfully added a new plant'}, {status: 200});
+    const doc = {
+        user_id,
+        name,
+        nickname,
+        preset_id: presetObjectId,
+        waterInterval,
+        waterDuration,
+        status: 'active',
+        createdAt: new Date()
+    };
+    const new_plant = await db.collection("plants").insertOne(doc);
+    const createdPlant = { _id: new_plant.insertedId, ...doc, ...computePlantHealth(doc) };
+    return NextResponse.json({ plant_id: new_plant.insertedId, plant: createdPlant, message: 'Successfully added a new plant' }, { status: 200 });
 }
 
 export async function GET(req: NextRequest){
@@ -33,7 +89,7 @@ export async function GET(req: NextRequest){
         const nicknameLower = nickname.toLowerCase();
         const plant = await db.collection('plants').findOne({ user_id, $expr: { $eq: [{ $toLower: '$nickname' }, nicknameLower] }, status: 'active' });
         if (!plant) return NextResponse.json({ message: 'Plant not found' }, { status: 404 });
-        return NextResponse.json({ plant }, { status: 200 });
+        return NextResponse.json({ plant: { ...plant, ...computePlantHealth(plant) } }, { status: 200 });
     }
 
     const skip = parseInt(url.searchParams.get('skip') || '0');
@@ -42,7 +98,8 @@ export async function GET(req: NextRequest){
         return NextResponse.json({message: 'limit should be between 1 and 20'}, {status: 400});
     }
     const plants = await db.collection("plants").find({user_id: user_id, status: 'active'}).skip(skip || 0).limit(limit || 10).toArray();
-    return NextResponse.json({plants}, {status: 200});
+    const enrichedPlants = plants.map((plant) => ({ ...plant, ...computePlantHealth(plant) }));
+    return NextResponse.json({plants: enrichedPlants}, {status: 200});
 }
 
 export async function PUT(req: NextRequest){
