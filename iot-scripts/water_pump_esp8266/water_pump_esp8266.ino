@@ -608,6 +608,10 @@ void sendHeartbeat() {
   int code = http.POST(body);
   http.end();
   Serial.printf("POST /api/v1/pot-status -> HTTP %d\n", code);
+  if (code == 404) {
+    Serial.println("Plant deleted on server, resetting setup...");
+    clearConfigAndReboot();
+  }
 }
 
 void logWatering(int durationSeconds) {
@@ -689,6 +693,11 @@ void pollSchedule() {
     return;
   }
 
+  if (code == 404) {
+    Serial.println("Plant deleted on server, resetting setup...");
+    clearConfigAndReboot();
+  }
+
   if (code != 200) {
     Serial.printf("GET /api/v1/plant -> HTTP %d\n", code);
     return;
@@ -711,7 +720,10 @@ void pollSchedule() {
       }
     }
   }
-  if (plant.isNull()) return;
+  if (plant.isNull()) {
+    Serial.println("Plant not found in active plants, resetting setup...");
+    clearConfigAndReboot();
+  }
 
   String fetchedId = plant["_id"] | "";
   if (fetchedId.length() > 0) cfg.plantId = fetchedId;
