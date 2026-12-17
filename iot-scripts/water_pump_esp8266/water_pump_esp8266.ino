@@ -13,7 +13,8 @@
 const char* BASE_URL = "https://plant-pal-be.vercel.app";
 const char* AP_SSID  = "PlantPal-Setup";
 const char* CONFIG_PATH = "/config.json";
-const unsigned long POLL_INTERVAL_MS = 30000;
+const unsigned long POLL_INTERVAL_MS = 5000;
+const unsigned long HEARTBEAT_INTERVAL_MS = 30000;
 
 struct Config {
   String ssid;
@@ -46,6 +47,7 @@ int plantPage = 0;
 bool hasMorePlants = false;
 
 unsigned long lastPollMs = 0;
+unsigned long lastHeartbeatMs = 0;
 
 void relayOn() {
   pinMode(RELAY_PIN, OUTPUT);
@@ -568,6 +570,26 @@ String getUtcIsoNow() {
   return String(buf);
 }
 
+void clearWaterNow() {
+  BearSSL::WiFiClientSecure client;
+  client.setInsecure();
+  HTTPClient http;
+
+  String url = String(BASE_URL) + "/api/v1/water-now";
+  if (!http.begin(client, url)) return;
+  http.addHeader("Content-Type", "application/json");
+  http.addHeader("Authorization", "Bearer " + cfg.token);
+
+  JsonDocument doc;
+  doc["plant_id"] = cfg.plantId;
+  String body;
+  serializeJson(doc, body);
+
+  int code = http.sendRequest("DELETE", body);
+  http.end();
+  Serial.printf("DELETE /api/v1/water-now -> HTTP %d\n", code);
+}
+
 void sendHeartbeat() {
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
@@ -688,7 +710,19 @@ void pollSchedule() {
   String fetchedId = plant["_id"] | "";
   if (fetchedId.length() > 0) cfg.plantId = fetchedId;
 
-  sendHeartbeat();
+  if (lastHeartbeatMs == 0 || millis() - lastHeartbeatMs >= HEARTBEAT_INTERVAL_MS) {
+    lastHeartbeatMs = millis();
+    sendHeartbeat();
+  }
+
+  bool waterNow = plant["waterNow"] | false;
+  if (waterNow) {
+    int manualSec = plant["waterNowDuration"] | (plant["waterDuration"] | 5);
+    if (manualSec <= 0) manualSec = 5;
+    clearWaterNow();
+    runPumpForSeconds(manualSec);
+    return;
+  }
 
   int waterIntervalDays = plant["waterInterval"] | 0; // 0 = Off, 1 = Daily, 2 = Every 2 days, 7 = Weekly
   if (waterIntervalDays <= 0) return;
