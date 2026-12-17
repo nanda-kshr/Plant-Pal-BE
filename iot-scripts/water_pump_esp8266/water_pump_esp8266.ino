@@ -579,17 +579,11 @@ bool clearWaterNow() {
   client.setBufferSizes(2048, 1024);
   HTTPClient http;
 
-  String url = String(BASE_URL) + "/api/v1/water-now";
+  String url = String(BASE_URL) + "/api/v1/water-now?plant_id=" + urlEncode(cfg.plantId);
   if (!http.begin(client, url)) return false;
-  http.addHeader("Content-Type", "application/json");
   http.addHeader("Authorization", "Bearer " + cfg.token);
 
-  JsonDocument doc;
-  doc["plant_id"] = cfg.plantId;
-  String body;
-  serializeJson(doc, body);
-
-  int code = http.sendRequest("DELETE", body);
+  int code = http.sendRequest("DELETE");
   http.end();
   Serial.printf("DELETE /api/v1/water-now -> HTTP %d\n", code);
   return code == 200;

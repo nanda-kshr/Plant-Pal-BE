@@ -93,14 +93,16 @@ export async function DELETE(req: NextRequest) {
     }
     const user_id = new ObjectId(userIdHeader);
 
-    let body: { plant_id?: string };
-    try {
-        body = await req.json();
-    } catch {
-        return NextResponse.json({ message: "Invalid JSON body" }, { status: 400 });
+    const url = new URL(req.url);
+    let plant_id = url.searchParams.get("plant_id") || "";
+    if (!plant_id) {
+        try {
+            const body = await req.json();
+            plant_id = body?.plant_id || "";
+        } catch {
+            // empty body is fine when plant_id is in query params
+        }
     }
-
-    const { plant_id } = body || {};
     if (!plant_id || !ObjectId.isValid(plant_id)) {
         return NextResponse.json({ message: "Invalid plant_id" }, { status: 400 });
     }
