@@ -66,11 +66,19 @@ export interface PlantHealthFields {
     lastWaterMl: number;
 }
 
-export function computePlantHealth(plant: Record<string, unknown>, nowMs = Date.now()): PlantHealthFields {
+export function getIntervalHours(plant: Record<string, unknown>): number {
     const waterInterval =
         typeof plant.waterInterval === "number" && plant.waterInterval >= 0
             ? plant.waterInterval
             : 1;
+    return (waterInterval > 0 ? waterInterval : 1) * 24;
+}
+
+export function computePlantHealth(
+    plant: Record<string, unknown>,
+    nowMs = Date.now(),
+    windowWaterMl?: number
+): PlantHealthFields {
     const waterDuration =
         typeof plant.waterDuration === "number" && plant.waterDuration > 0
             ? plant.waterDuration
@@ -83,13 +91,14 @@ export function computePlantHealth(plant: Record<string, unknown>, nowMs = Date.
             : typeof plant.lastWater === "number"
             ? plant.lastWater
             : 0;
+    const effectiveWaterMl = typeof windowWaterMl === "number" ? windowWaterMl : lastWaterMl;
 
     let recencyScore = 0;
     if (plant.wateredAt) {
         const wateredMs = new Date(plant.wateredAt as string | Date).getTime();
         if (!Number.isNaN(wateredMs)) {
             const elapsedHours = Math.max(0, (nowMs - wateredMs) / 3_600_000);
-            const intervalHours = (waterInterval > 0 ? waterInterval : 1) * 24;
+            const intervalHours = getIntervalHours(plant);
             const ratio = elapsedHours / intervalHours;
 
             if (ratio <= 0) {
@@ -104,7 +113,7 @@ export function computePlantHealth(plant: Record<string, unknown>, nowMs = Date.
         }
     }
 
-    const volumeRatio = expectedWaterMl > 0 ? Math.min(1.0, Math.max(0, lastWaterMl / expectedWaterMl)) : 1.0;
+    const volumeRatio = expectedWaterMl > 0 ? Math.min(1.0, Math.max(0, effectiveWaterMl / expectedWaterMl)) : 1.0;
     const rawScore = Math.round(recencyScore * (0.7 + 0.3 * volumeRatio));
     const healthScore = Math.max(0, Math.min(100, rawScore));
 
