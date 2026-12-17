@@ -61,9 +61,11 @@ export async function ensurePlantPresetsSeeded(db: Db): Promise<void> {
 
 export interface PlantHealthFields {
     healthScore: number;
-    healthStatus: "Healthy" | "Needs Attention" | "Critical";
+    healthStatus: "Healthy" | "Needs Attention" | "Critical" | "Overwatered";
     expectedWaterMl: number;
     lastWaterMl: number;
+    windowWaterMl: number;
+    isOverwatered: boolean;
 }
 
 export function getIntervalHours(plant: Record<string, unknown>): number {
@@ -114,16 +116,27 @@ export function computePlantHealth(
     }
 
     const volumeRatio = expectedWaterMl > 0 ? Math.min(1.0, Math.max(0, effectiveWaterMl / expectedWaterMl)) : 1.0;
-    const rawScore = Math.round(recencyScore * (0.7 + 0.3 * volumeRatio));
+    const overwaterRatio = expectedWaterMl > 0 ? effectiveWaterMl / expectedWaterMl : 0;
+    const isOverwatered = overwaterRatio > 1.25;
+    const overwaterPenalty = isOverwatered ? Math.min(60, Math.round((overwaterRatio - 1.25) * 40)) : 0;
+
+    const rawScore = Math.round(recencyScore * (0.7 + 0.3 * volumeRatio)) - overwaterPenalty;
     const healthScore = Math.max(0, Math.min(100, rawScore));
 
-    const healthStatus: PlantHealthFields["healthStatus"] =
-        healthScore >= 70 ? "Healthy" : healthScore >= 40 ? "Needs Attention" : "Critical";
+    const healthStatus: PlantHealthFields["healthStatus"] = isOverwatered
+        ? "Overwatered"
+        : healthScore >= 70
+        ? "Healthy"
+        : healthScore >= 40
+        ? "Needs Attention"
+        : "Critical";
 
     return {
         healthScore,
         healthStatus,
         expectedWaterMl,
         lastWaterMl,
+        windowWaterMl: effectiveWaterMl,
+        isOverwatered,
     };
 }
