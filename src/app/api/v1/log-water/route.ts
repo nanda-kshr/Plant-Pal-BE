@@ -71,7 +71,7 @@ export async function POST(req: NextRequest){
 
     await db.collection("plants").updateOne(
         { _id: plantObjectId, user_id },
-        { $set: { lastWater: waterMl, lastWaterMl: waterMl, wateredAt, ...health } }
+        { $set: { lastWater: waterMl, wateredAt, ...health } }
     );
     await db.collection("water_logs").updateOne(
         { _id: logInsert.insertedId },

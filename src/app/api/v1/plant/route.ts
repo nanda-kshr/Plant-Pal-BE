@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import clientPromise from "@/lib/db";
 import { ObjectId } from "mongodb";
-import { computePlantHealth, ensurePlantPresetsSeeded, getIntervalHours } from "@/lib/plant-helpers";
+import { computePlantHealth, ensurePlantPresetsSeeded, getWindowWaterMl } from "@/lib/plant-helpers";
 
 
 export async function POST(req: NextRequest){
