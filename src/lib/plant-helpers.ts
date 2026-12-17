@@ -1,4 +1,4 @@
-import type { Db } from "mongodb";
+import type { Db, ObjectId } from "mongodb";
 
 export const ML_PER_SECOND = 25;
 
@@ -139,4 +139,25 @@ export function computePlantHealth(
         windowWaterMl: effectiveWaterMl,
         isOverwatered,
     };
+}
+
+export async function getWindowWaterMl(
+    db: Db,
+    plant: Record<string, unknown>,
+    plantId: ObjectId,
+    userId: ObjectId,
+    nowMs = Date.now()
+): Promise<number> {
+    const windowStart = new Date(nowMs - getIntervalHours(plant) * 3_600_000);
+    const recentLogs = await db
+        .collection("water_logs")
+        .find(
+            { plant_id: plantId, user_id: userId, loggedAt: { $gte: windowStart } },
+            { projection: { waterMl: 1, water: 1 } }
+        )
+        .toArray();
+    return recentLogs.reduce(
+        (sum, l) => sum + (typeof l.waterMl === "number" ? l.waterMl : typeof l.water === "number" ? l.water : 0),
+        0
+    );
 }

@@ -63,7 +63,7 @@ export async function POST(req: NextRequest){
         }
     }
 
-    const doc = {
+    const baseDoc = {
         user_id,
         name,
         nickname,
@@ -73,8 +73,9 @@ export async function POST(req: NextRequest){
         status: 'active',
         createdAt: new Date()
     };
+    const doc = { ...baseDoc, ...computePlantHealth(baseDoc) };
     const new_plant = await db.collection("plants").insertOne(doc);
-    const createdPlant = { _id: new_plant.insertedId, ...doc, ...computePlantHealth(doc) };
+    const createdPlant = { _id: new_plant.insertedId, ...doc };
     return NextResponse.json({ plant_id: new_plant.insertedId, plant: createdPlant, message: 'Successfully added a new plant' }, { status: 200 });
 }
 
@@ -84,19 +85,13 @@ export async function GET(req: NextRequest){
     const url = new URL(req.url);
     const user_id =  new ObjectId (req.headers.get("user_id") || '');
 
-    const nowMs = Date.now();
     const nickname = url.searchParams.get('nickname') || '';
     if (nickname) {
         const nicknameLower = nickname.toLowerCase();
         const plant = await db.collection('plants').findOne({ user_id, $expr: { $eq: [{ $toLower: '$nickname' }, nicknameLower] }, status: 'active' });
         if (!plant) return NextResponse.json({ message: 'Plant not found' }, { status: 404 });
-        const windowStart = new Date(nowMs - getIntervalHours(plant) * 3_600_000);
-        const recentLogs = await db.collection('water_logs').find(
-            { plant_id: plant._id, user_id, loggedAt: { $gte: windowStart } },
-            { projection: { waterMl: 1, water: 1 } }
-        ).toArray();
-        const windowWaterMl = recentLogs.reduce((sum, l) => sum + (typeof l.waterMl === 'number' ? l.waterMl : (typeof l.water === 'number' ? l.water : 0)), 0);
-        return NextResponse.json({ plant: { ...plant, ...computePlantHealth(plant, nowMs, windowWaterMl) } }, { status: 200 });
+        const enriched = typeof plant.healthScore === 'number' ? plant : { ...plant, ...computePlantHealth(plant) };
+        return NextResponse.json({ plant: enriched }, { status: 200 });
     }
 
     const skip = parseInt(url.searchParams.get('skip') || '0');
@@ -105,28 +100,9 @@ export async function GET(req: NextRequest){
         return NextResponse.json({message: 'limit should be between 1 and 20'}, {status: 400});
     }
     const plants = await db.collection("plants").find({user_id: user_id, status: 'active'}).skip(skip || 0).limit(limit || 10).toArray();
-    const plantIds = plants.map((p) => p._id);
-    const maxIntervalHours = plants.reduce((maxH, p) => Math.max(maxH, getIntervalHours(p)), 24);
-    const earliestStart = new Date(nowMs - maxIntervalHours * 3_600_000);
-    const allLogs = plantIds.length > 0
-        ? await db.collection('water_logs').find(
-            { user_id, plant_id: { $in: plantIds }, loggedAt: { $gte: earliestStart } },
-            { projection: { plant_id: 1, waterMl: 1, water: 1, loggedAt: 1 } }
-        ).toArray()
-        : [];
-
-    const enrichedPlants = plants.map((plant) => {
-        const windowStartMs = nowMs - getIntervalHours(plant) * 3_600_000;
-        const pidStr = plant._id.toString();
-        const windowWaterMl = allLogs.reduce((sum, l) => {
-            if (l.plant_id?.toString() !== pidStr) return sum;
-            const loggedMs = l.loggedAt ? new Date(l.loggedAt).getTime() : 0;
-            if (loggedMs < windowStartMs) return sum;
-            const ml = typeof l.waterMl === 'number' ? l.waterMl : (typeof l.water === 'number' ? l.water : 0);
-            return sum + ml;
-        }, 0);
-        return { ...plant, ...computePlantHealth(plant, nowMs, windowWaterMl) };
-    });
+    const enrichedPlants = plants.map((plant) => (
+        typeof plant.healthScore === 'number' ? plant : { ...plant, ...computePlantHealth(plant) }
+    ));
     return NextResponse.json({plants: enrichedPlants}, {status: 200});
 }
 
@@ -152,10 +128,15 @@ export async function PUT(req: NextRequest){
     if (waterInterval !== undefined) updateData.waterInterval = waterInterval;
 
     if (Object.keys(updateData).length > 0) {
-        const res = await db.collection("plants").updateOne({_id: new ObjectId(plant_id), user_id: new ObjectId(user_id)}, {$set: updateData});
-        if (res.matchedCount === 0) {
+        const plantObjectId = new ObjectId(plant_id);
+        const existing = await db.collection("plants").findOne({_id: plantObjectId, user_id: new ObjectId(user_id), status: 'active'});
+        if (!existing) {
             return NextResponse.json({message: 'Plant not found'}, {status: 404});
         }
+        const merged = { ...existing, ...updateData };
+        const windowWaterMl = await getWindowWaterMl(db, merged, plantObjectId, new ObjectId(user_id));
+        const health = computePlantHealth(merged, Date.now(), windowWaterMl);
+        await db.collection("plants").updateOne({_id: plantObjectId, user_id: new ObjectId(user_id)}, {$set: { ...updateData, ...health }});
     }
     return NextResponse.json({message: 'Successfully saved the data'}, {status: 200});
 

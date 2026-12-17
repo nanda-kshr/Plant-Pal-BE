@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import clientPromise from "@/lib/db";
 import { ObjectId } from "mongodb";
-import { ML_PER_SECOND } from "@/lib/plant-helpers";
+import { computePlantHealth, getWindowWaterMl, ML_PER_SECOND } from "@/lib/plant-helpers";
 
 export async function GET(req: NextRequest){
     const client = clientPromise;
@@ -49,18 +49,34 @@ export async function POST(req: NextRequest){
     const waterMl = hasWaterMl ? rawWaterMl : Number(water) * ML_PER_SECOND;
     const durationSeconds = hasWater ? Number(water) : Math.round(waterMl / ML_PER_SECOND);
     
-    const exists = await db.collection("plants").findOne({_id: new ObjectId(plant_id), user_id, status: 'active'});
+    const plantObjectId = new ObjectId(plant_id);
+    const exists = await db.collection("plants").findOne({_id: plantObjectId, user_id, status: 'active'});
     if (!exists) return NextResponse.json({message: 'Plant does not owned by the user'}, {status: 400});
 
-    await db.collection("plants").updateOne({_id: new ObjectId(plant_id), user_id}, {$set: {lastWater: waterMl, lastWaterMl: waterMl, wateredAt}});
-    await db.collection("water_logs").insertOne({
-        plant_id: new ObjectId(plant_id),
+    const now = new Date();
+    const logDoc = {
+        plant_id: plantObjectId,
         user_id,
         water: waterMl,
         waterMl,
         durationSeconds,
         wateredAt,
-        loggedAt: new Date()
-    });
-    return NextResponse.json({message: 'Successfully saved the data', waterMl, durationSeconds}, {status: 200});
+        loggedAt: now
+    };
+    const logInsert = await db.collection("water_logs").insertOne(logDoc);
+
+    const updatedPlantSnapshot = { ...exists, lastWater: waterMl, lastWaterMl: waterMl, wateredAt };
+    const windowWaterMl = await getWindowWaterMl(db, updatedPlantSnapshot, plantObjectId, user_id, now.getTime());
+    const health = computePlantHealth(updatedPlantSnapshot, now.getTime(), windowWaterMl);
+
+    await db.collection("plants").updateOne(
+        { _id: plantObjectId, user_id },
+        { $set: { lastWater: waterMl, lastWaterMl: waterMl, wateredAt, ...health } }
+    );
+    await db.collection("water_logs").updateOne(
+        { _id: logInsert.insertedId },
+        { $set: { healthScore: health.healthScore, healthStatus: health.healthStatus } }
+    );
+
+    return NextResponse.json({message: 'Successfully saved the data', waterMl, durationSeconds, ...health}, {status: 200});
 }
