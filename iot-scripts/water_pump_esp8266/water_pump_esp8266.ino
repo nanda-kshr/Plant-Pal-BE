@@ -358,7 +358,7 @@ String renderSetupPage() {
     <a class="link" href="/back-wifi">Change WiFi Network</a>)rawliteral";
   } else {
     page += "<div class=\"list-hdr\"><p>Select which plant this pump waters:</p>";
-    page += "<a class=\"icon-btn\" href=\"/refresh-plants\" title=\"Refresh plants\" aria-label=\"Refresh plants\">" + String(refreshSvg) + "</a></div>";
+    page += "<a class=\"icon-btn\" href=\"/refresh-plants\" onclick=\"this.style.opacity='.5';this.href='/refresh-plants?t='+Date.now();\" title=\"Refresh plants\" aria-label=\"Refresh plants\">" + String(refreshSvg) + "</a></div>";
 
     if (plantCount == 0) {
       page += "<p style='font-size:14px;color:#616161;margin:0 0 8px'>No active plants found on this page. Add a plant in the Plant Pal app first, then tap refresh.</p>";
@@ -469,13 +469,24 @@ void handleSelectPlant() {
   ESP.restart();
 }
 
+void sendSetupHtml() {
+  server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  server.send(200, "text/html", renderSetupPage());
+}
+
 void handleRefreshPlants() {
   portalError = "";
+  setupStep = 3;
+  plantPage = 0;
   String err;
   if (!fetchPlantsList(err)) {
-    portalError = err;
+    if (signIn(err) && fetchPlantsList(err)) {
+      err = "";
+    } else {
+      portalError = err;
+    }
   }
-  server.send(200, "text/html", renderSetupPage());
+  sendSetupHtml();
 }
 
 void handlePlantsPrev() {
