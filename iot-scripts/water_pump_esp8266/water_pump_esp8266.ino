@@ -160,6 +160,7 @@ bool connectWiFi(const String& ssid, const String& pass) {
 bool signIn(String& errorOut) {
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
+  client.setBufferSizes(2048, 1024);
   HTTPClient http;
 
   String signinUrl = String(BASE_URL) + "/auth/v1/signin";
@@ -198,6 +199,7 @@ bool signIn(String& errorOut) {
 bool fetchPlantsList(String& errorOut) {
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
+  client.setBufferSizes(2048, 1024);
   HTTPClient http;
 
   int skip = plantPage * PLANTS_PAGE_SIZE;
@@ -574,6 +576,7 @@ String getUtcIsoNow() {
 bool clearWaterNow() {
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
+  client.setBufferSizes(2048, 1024);
   HTTPClient http;
 
   String url = String(BASE_URL) + "/api/v1/water-now";
@@ -595,6 +598,7 @@ bool clearWaterNow() {
 void sendHeartbeat() {
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
+  client.setBufferSizes(2048, 1024);
   HTTPClient http;
 
   String url = String(BASE_URL) + "/api/v1/pot-status";
@@ -615,6 +619,7 @@ void sendHeartbeat() {
 void logWatering(int durationSeconds) {
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
+  client.setBufferSizes(2048, 1024);
   HTTPClient http;
 
   String url = String(BASE_URL) + "/api/v1/log-water";
@@ -665,6 +670,7 @@ void pollSchedule() {
 
   BearSSL::WiFiClientSecure client;
   client.setInsecure();
+  client.setBufferSizes(2048, 1024);
   HTTPClient http;
 
   String url = (cfg.nickname.length() > 0)
